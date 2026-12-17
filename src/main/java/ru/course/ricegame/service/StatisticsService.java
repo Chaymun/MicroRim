@@ -2,40 +2,51 @@ package ru.course.ricegame.service;
 
 import ru.course.ricegame.model.GameState;
 import ru.course.ricegame.model.Owner;
+import ru.course.ricegame.model.Player;
 import ru.course.ricegame.model.PlayerSnapshot;
 
+/**
+ * Статистика: снимки показателей обеих сторон на каждый день партии.
+ */
 public class StatisticsService {
 
+    /**
+     * Записывает снимки текущего дня партии.
+     *
+     * @param state состояние партии
+     */
     public static void record(GameState state) {
         record(state, state.day);
     }
 
+    /**
+     * Записывает снимки обеих сторон за указанный день.
+     *
+     * @param state состояние партии
+     * @param day   номер дня снимка
+     */
     public static void record(GameState state, int day) {
-        state.player.addSnapshot(createSnapshot(state, day, Owner.PLAYER));
-        state.ai.addSnapshot(createSnapshot(state, day, Owner.AI));
+        state.player.addSnapshot(createSnapshot(state, day, state.player));
+        state.ai.addSnapshot(createSnapshot(state, day, state.ai));
     }
 
-    private static PlayerSnapshot createSnapshot(GameState state, int day, Owner owner) {
-        if (owner == Owner.PLAYER) {
-            return new PlayerSnapshot(
-                    day,
-                    state.player.water,
-                    state.player.rice,
-                    state.player.ricePool,
-                    state.player.peasants,
-                    state.player.houses,
-                    state.map.countTerritories(owner)
-            );
-        }
-
+    /**
+     * Собирает снимок показателей стороны.
+     *
+     * @param state состояние партии
+     * @param day   номер дня
+     * @param owner сторона снимка
+     * @return снимок показателей
+     */
+    private static PlayerSnapshot createSnapshot(GameState state, int day, Player owner) {
         return new PlayerSnapshot(
                 day,
-                state.ai.water,
-                state.ai.rice,
-                state.ai.ricePool,
-                state.ai.peasants,
-                state.ai.houses,
-                state.map.countTerritories(owner)
+                owner.water,
+                owner.rice,
+                owner.ricePool,
+                owner.peasants,
+                owner.houses,
+                state.map.countTerritories(owner.type)
         );
     }
 }

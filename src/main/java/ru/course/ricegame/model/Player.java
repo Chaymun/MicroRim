@@ -1,8 +1,13 @@
 package ru.course.ricegame.model;
 
+import ru.course.ricegame.config.GameConfig;
+
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Сторона конфликта (игрок или компьютер): ресурсы, население, дома и история снимков.
+ */
 public class Player {
 
     public Owner type;
@@ -14,13 +19,27 @@ public class Player {
     public int peasants;
     public int houses;
 
-    public boolean riceWatered;
+    public int capacityPenalty;
+
+    public int extraMoves;
 
     public List<PlayerSnapshot> history = new ArrayList<>();
 
+    /**
+     * Пустая сторона для десериализации JSON.
+     */
     public Player() {
     }
 
+    /**
+     * Создаёт сторону со стартовыми запасами.
+     *
+     * @param type     игрок или компьютер
+     * @param water    стартовая вода
+     * @param rice     стартовый рис
+     * @param peasants стартовые крестьяне
+     * @param houses   стартовые дома
+     */
     public Player(Owner type, int water, int rice, int peasants, int houses) {
         this.type = type;
         this.water = water;
@@ -28,9 +47,14 @@ public class Player {
         this.peasants = peasants;
         this.houses = houses;
         this.ricePool = 0;
-        this.riceWatered = false;
     }
 
+    /**
+     * Списывает воду, если её хватает.
+     *
+     * @param amount требуемое количество
+     * @return true при успешном списании
+     */
     public boolean spendWater(int amount) {
         if (water < amount) {
             return false;
@@ -40,6 +64,12 @@ public class Player {
         return true;
     }
 
+    /**
+     * Списывает рис, если его хватает.
+     *
+     * @param amount требуемое количество
+     * @return true при успешном списании
+     */
     public boolean spendRice(int amount) {
         if (rice < amount) {
             return false;
@@ -49,6 +79,12 @@ public class Player {
         return true;
     }
 
+    /**
+     * Списывает крестьян, если их хватает.
+     *
+     * @param amount требуемое количество
+     * @return true при успешном списании
+     */
     public boolean spendPeasants(int amount) {
         if (peasants < amount) {
             return false;
@@ -58,14 +94,29 @@ public class Player {
         return true;
     }
 
+    /**
+     * Добавляет воду к запасу, не превышая лимит накопления.
+     *
+     * @param amount прибавка воды
+     */
     public void addWater(int amount) {
-        water += amount;
+        water = Math.min(water + amount, GameConfig.BAR_MAX_WATER);
     }
 
+    /**
+     * Добавляет рис к запасу, не превышая лимит накопления.
+     *
+     * @param amount прибавка риса
+     */
     public void addRice(int amount) {
-        rice += amount;
+        rice = Math.min(rice + amount, GameConfig.BAR_MAX_RICE);
     }
 
+    /**
+     * Добавляет снимок показателей в историю стороны.
+     *
+     * @param snapshot снимок конца дня
+     */
     public void addSnapshot(PlayerSnapshot snapshot) {
         history.add(snapshot);
     }

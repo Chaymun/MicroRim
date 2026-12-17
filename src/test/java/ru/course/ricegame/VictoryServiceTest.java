@@ -68,4 +68,25 @@ class VictoryServiceTest {
 
         assertEquals(GameStatus.DRAW, VictoryService.check(map));
     }
+
+    @Test
+    void checkShouldDetectWinWhenAllEnemyCellsCaptured() {
+        GameMap map = new GameMap(8, 8);
+        map.getCell(7, 7).owner = Owner.PLAYER;
+
+        assertEquals(GameStatus.PLAYER_WIN, VictoryService.check(map));
+    }
+
+    @Test
+    void checkShouldDetectAiWinWhenAllPlayerCellsCaptured() {
+        GameMap map = new GameMap(8, 8);
+        map.getCell(0, 0).owner = Owner.AI;
+
+        assertEquals(GameStatus.AI_WIN, VictoryService.check(map));
+    }
+
+    @Test
+    void checkShouldStayRunningWhenNobodyOwnsCells() {
+        assertEquals(GameStatus.RUNNING, VictoryService.check(new GameMap(8, 8)));
+    }
 }

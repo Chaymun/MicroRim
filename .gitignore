@@ -32,6 +32,13 @@ bin/
 ### Maven ###
 target/
 
+### Gradle ###
+.gradle/
+build/
+
+### Логи игры ###
+logs/
+
 ### IntelliJ IDEA (Maven-проект) ###
 .idea/
 *.iml
