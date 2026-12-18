@@ -1,0 +1,1 @@
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html","k":"18"},{"l":"ru.course.ricegame"},{"l":"ru.course.ricegame.ai"},{"l":"ru.course.ricegame.config"},{"l":"ru.course.ricegame.model"},{"l":"ru.course.ricegame.service"},{"l":"ru.course.ricegame.ui"}];updateSearchResults();

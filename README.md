@@ -22,6 +22,9 @@ gradle sfxExe         # самораспаковывающийся MicroRim.exe
 gradle javadoc        # HTML-документация: build/docs/javadoc/index.html
 ```
 
+Готовая копия HTML-документации лежит в репозитории: `docs/javadoc/index.html`
+(JavaDoc на каждый метод и класс приложения).
+
 Запуск собранного jar из консоли:
 
 ```bash
