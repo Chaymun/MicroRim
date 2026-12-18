@@ -21,6 +21,9 @@ import ru.course.ricegame.service.VictoryService;
  */
 public final class Dialogs {
 
+    /**
+     * Закрытый конструктор: класс содержит только статические методы диалогов.
+     */
     private Dialogs() {
     }
 

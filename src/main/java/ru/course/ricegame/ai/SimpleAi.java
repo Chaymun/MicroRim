@@ -15,6 +15,8 @@ import ru.course.ricegame.service.VictoryService;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Простой AI компьютера: приоритеты победы, атаки, экономики и обороны.
@@ -38,6 +40,7 @@ public class SimpleAi {
 
     /**
      * Дерево приоритетов: победа, атака, дом, захват, вода, укрепление, полив, запас хода.
+     * Каждый приоритет вынесен в отдельный метод; первый ненулевой результат побеждает.
      *
      * @param state состояние партии
      * @return решение компьютера
@@ -47,8 +50,37 @@ public class SimpleAi {
         GameMap map = state.map;
 
         List<MapCell> targets = map.getAvailableTargets(Owner.AI);
-        int requiredTerritories = VictoryService.requiredTerritory(map);
         int currentTerritories = map.countTerritories(Owner.AI);
+
+        List<Supplier<AiDecision>> priorities = List.of(
+                () -> winningMove(ai, targets, map, currentTerritories),
+                () -> attackMove(state, ai, targets),
+                () -> houseMove(ai, map, currentTerritories),
+                // Захват важнее полива: иначе AI бесконечно копит рис на пересыхающих полях
+                () -> expandMove(ai, targets),
+                () -> waterReserveMove(ai),
+                () -> fortMove(ai, map),
+                () -> wateringMove(ai, map),
+                () -> spareWaterMove(ai));
+
+        return priorities.stream()
+                .map(Supplier::get)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElseGet(() -> new AiDecision(ActionType.SKIP, null));
+    }
+
+    /**
+     * Победный захват: доступная клетка, дающая нужное для победы число территорий.
+     *
+     * @param ai                сторона компьютера
+     * @param targets           доступные цели
+     * @param map               игровое поле
+     * @param currentTerritories текущее число территорий компьютера
+     * @return решение о победном захвате или null
+     */
+    private AiDecision winningMove(Player ai, List<MapCell> targets, GameMap map, int currentTerritories) {
+        int requiredTerritories = VictoryService.requiredTerritory(map);
 
         MapCell winning = targets.stream()
                 .filter(cell -> ai.peasants >= effectiveRequired(cell, ai))
@@ -56,58 +88,118 @@ public class SimpleAi {
                 .findFirst()
                 .orElse(null);
 
-        if (winning != null) {
-            return new AiDecision(ActionType.EXPAND, winning);
+        return winning == null ? null : new AiDecision(ActionType.EXPAND, winning);
+    }
+
+    /**
+     * Агрессивная атака на клетки игрока, если уровень сложности её разрешает.
+     *
+     * @param state   состояние партии
+     * @param ai      сторона компьютера
+     * @param targets доступные цели
+     * @return решение об атаке или null
+     */
+    private AiDecision attackMove(GameState state, Player ai, List<MapCell> targets) {
+        if (!state.difficulty.aggressiveAi) {
+            return null;
         }
 
-        if (state.difficulty.aggressiveAi) {
-            MapCell attack = bestAttackTarget(ai, targets);
+        MapCell attack = bestAttackTarget(ai, targets);
 
-            if (attack != null) {
-                return new AiDecision(ActionType.EXPAND, attack);
-            }
+        return attack == null ? null : new AiDecision(ActionType.EXPAND, attack);
+    }
+
+    /**
+     * Постройка дома, когда ресурсов хватает и домов ещё мало относительно территорий.
+     *
+     * @param ai                сторона компьютера
+     * @param map               игровое поле
+     * @param currentTerritories текущее число территорий компьютера
+     * @return решение о постройке дома или null
+     */
+    private AiDecision houseMove(Player ai, GameMap map, int currentTerritories) {
+        if (!canBuildHouse(ai) || ai.houses * 2 >= currentTerritories) {
+            return null;
         }
 
-        if (canBuildHouse(ai) && ai.houses * 2 < currentTerritories) {
-            MapCell houseCell = bestCellForHouse(ai, map);
+        MapCell houseCell = bestCellForHouse(ai, map);
 
-            if (houseCell != null) {
-                return new AiDecision(ActionType.BUILD_HOUSE, houseCell);
-            }
-        }
+        return houseCell == null ? null : new AiDecision(ActionType.BUILD_HOUSE, houseCell);
+    }
 
-        // Захват важнее полива: иначе AI бесконечно копит рис на пересыхающих полях
+    /**
+     * Дешёвый захват свободной клетки, когда по карману и крестьяне, и рис.
+     *
+     * @param ai      сторона компьютера
+     * @param targets доступные цели
+     * @return решение о захвате или null
+     */
+    private AiDecision expandMove(Player ai, List<MapCell> targets) {
         MapCell cheapest = bestExpandTarget(ai, targets);
 
-        if (cheapest != null) {
-            return new AiDecision(ActionType.EXPAND, cheapest);
+        return cheapest == null ? null : new AiDecision(ActionType.EXPAND, cheapest);
+    }
+
+    /**
+     * Набор воды при критически низком запасе.
+     *
+     * @param ai сторона компьютера
+     * @return решение о наборе воды или null
+     */
+    private AiDecision waterReserveMove(Player ai) {
+        if (ai.water >= GameConfig.AI_WATER_RESERVE) {
+            return null;
         }
 
-        if (ai.water < GameConfig.AI_WATER_RESERVE) {
-            return new AiDecision(ActionType.GATHER_WATER, null);
+        return new AiDecision(ActionType.GATHER_WATER, null);
+    }
+
+    /**
+     * Укрепление пограничной клетки при двойном запасе ресурсов на неё.
+     *
+     * @param ai  сторона компьютера
+     * @param map игровое поле
+     * @return решение об укреплении или null
+     */
+    private AiDecision fortMove(Player ai, GameMap map) {
+        if (ai.rice < 2 * GameConfig.FORT_RICE_COST || ai.water < 2 * GameConfig.FORT_WATER_COST) {
+            return null;
         }
 
-        if (ai.rice >= 2 * GameConfig.FORT_RICE_COST && ai.water >= 2 * GameConfig.FORT_WATER_COST) {
-            MapCell fortCell = bestCellForFort(ai, map);
+        MapCell fortCell = bestCellForFort(ai, map);
 
-            if (fortCell != null) {
-                return new AiDecision(ActionType.BUILD_FORT, fortCell);
-            }
+        return fortCell == null ? null : new AiDecision(ActionType.BUILD_FORT, fortCell);
+    }
+
+    /**
+     * Полив своего поля, пока рис не у лимита и хватает воды.
+     *
+     * @param ai  сторона компьютера
+     * @param map игровое поле
+     * @return решение о поливе или null
+     */
+    private AiDecision wateringMove(Player ai, GameMap map) {
+        if (ai.rice >= GameConfig.BAR_MAX_RICE || ai.water < GameConfig.WATER_RICE_COST + 2) {
+            return null;
         }
 
-        if (ai.rice < GameConfig.BAR_MAX_RICE && ai.water >= GameConfig.WATER_RICE_COST + 2) {
-            MapCell waterCell = bestCellForWatering(ai, map);
+        MapCell waterCell = bestCellForWatering(ai, map);
 
-            if (waterCell != null) {
-                return new AiDecision(ActionType.WATER_RICE, waterCell);
-            }
+        return waterCell == null ? null : new AiDecision(ActionType.WATER_RICE, waterCell);
+    }
+
+    /**
+     * Добор воды до лимита, когда более приоритетных действий нет.
+     *
+     * @param ai сторона компьютера
+     * @return решение о наборе воды или null
+     */
+    private AiDecision spareWaterMove(Player ai) {
+        if (ai.water >= GameConfig.BAR_MAX_WATER) {
+            return null;
         }
 
-        if (ai.water < GameConfig.BAR_MAX_WATER) {
-            return new AiDecision(ActionType.GATHER_WATER, null);
-        }
-
-        return new AiDecision(ActionType.SKIP, null);
+        return new AiDecision(ActionType.GATHER_WATER, null);
     }
 
     /**

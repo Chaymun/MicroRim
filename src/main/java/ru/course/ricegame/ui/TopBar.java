@@ -141,11 +141,23 @@ public class TopBar {
         difficultyBox.getItems().addAll(Difficulty.values());
         difficultyBox.setValue(Difficulty.EASY);
         difficultyBox.setConverter(new StringConverter<>() {
+            /**
+             * Отображаемое имя уровня сложности в выпадающем списке.
+             *
+             * @param difficulty уровень сложности
+             * @return имя для показа или пустая строка для null
+             */
             @Override
             public String toString(Difficulty difficulty) {
                 return difficulty == null ? "" : difficulty.displayName;
             }
 
+            /**
+             * Восстанавливает уровень сложности по отображаемому имени.
+             *
+             * @param name имя из выпадающего списка
+             * @return уровень сложности или EASY, если имя не распознано
+             */
             @Override
             public Difficulty fromString(String name) {
                 for (Difficulty difficulty : Difficulty.values()) {
